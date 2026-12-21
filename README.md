@@ -87,7 +87,7 @@ c++ -std=c++17 -O3 -Wall -Wextra -Wpedantic Source/dsp/{HarmonicDictionary,NoteT
 /tmp/gtm-tests
 ```
 
-Tests cover synthetic single-note, triad and six-note signals, steady-state and transient false notes, release, silence, bounded queue order, 44.1/48 kHz resampling, and gdi2m decoder chord/flush behavior. Real DI recordings, actual trained inference, MIDI routing and VST3 host validation are still required before release. See upstream parity tests for comparison against PyTorch.
+Tests include a 48 kHz asynchronous worker chord/release/reset integration test and cover synthetic single-note, triad and six-note signals, steady-state and transient false notes, release, silence, bounded queue order, 44.1/48 kHz resampling, and gdi2m decoder chord/flush behavior. Real DI recordings, actual trained inference, MIDI routing and VST3 host validation are still required before release. See upstream parity tests for comparison against PyTorch.
 
 ## Licensing
 

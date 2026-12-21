@@ -22,6 +22,12 @@ if(GTM_BUILD_TESTS)
     add_executable(gtm_core_tests Tests/CoreTests.cpp)
     target_link_libraries(gtm_core_tests PRIVATE gtm_dsp)
     add_test(NAME core COMMAND gtm_core_tests)
+    find_package(Threads REQUIRED)
+    add_executable(gtm_worker_tests Tests/WorkerTests.cpp
+        Source/dsp/AnalysisEngine.cpp Source/dsp/Gdi2mDetector.cpp)
+    target_compile_definitions(gtm_worker_tests PRIVATE GTM_ENABLE_GDI2M=0)
+    target_link_libraries(gtm_worker_tests PRIVATE gtm_dsp Threads::Threads)
+    add_test(NAME worker COMMAND gtm_worker_tests)
 endif()
 
 if(GTM_BUILD_PLUGIN)
