@@ -1,4 +1,4 @@
-Guitar to MIDI | Windows x64 | Preview 0.2.0
+Guitar to MIDI | Windows x64 | Preview 0.3.0
 ===========================================
 
 You need a 64-bit Windows DAW that can route MIDI from a VST3 audio effect
@@ -34,6 +34,17 @@ GET YOUR FIRST SOUND
    Enable monitoring or record-arm the instrument track as required by your DAW.
 4. Play a sustained note, then a chord. The Active MIDI notes counter should
    rise and return to zero when you mute the strings.
+
+OPTIONAL INPUT CLEANUP
+
+Both settings start off and affect MIDI detection only. Try one at a time
+with the same recorded guitar part. Dry monitoring is unchanged.
+
+- High-pass: 0 Hz bypasses it. Try 25-35 Hz for rumble. Turn it back
+  down if notes disappear, especially in chords.
+- Adaptive noise reduction: enable it and leave the strings muted for
+  about a second to measure background noise. It gently turns down quiet
+  passages. Switch it off if sustained notes end too early.
 
 TROUBLESHOOTING
 

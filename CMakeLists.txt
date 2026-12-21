@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(GuitarToMidi VERSION 0.1.0 LANGUAGES C CXX)
+project(GuitarToMidi VERSION 0.3.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -12,6 +12,7 @@ set(JUCE_SOURCE_DIR "" CACHE PATH "Optional existing JUCE checkout")
 set(ONNXRUNTIME_ROOT "" CACHE PATH "ONNX Runtime distribution or installation prefix")
 
 add_library(gtm_dsp STATIC
+    Source/dsp/InputConditioner.cpp
     Source/dsp/HarmonicDictionary.cpp
     Source/dsp/NoteTracker.cpp
     Source/dsp/SpectralDetector.cpp)
@@ -23,6 +24,9 @@ if(GTM_BUILD_TESTS)
     add_executable(gtm_core_tests Tests/CoreTests.cpp)
     target_link_libraries(gtm_core_tests PRIVATE gtm_dsp)
     add_test(NAME core COMMAND gtm_core_tests)
+    add_executable(gtm_conditioner_tests Tests/ConditionerTests.cpp)
+    target_link_libraries(gtm_conditioner_tests PRIVATE gtm_dsp)
+    add_test(NAME conditioner COMMAND gtm_conditioner_tests)
     find_package(Threads REQUIRED)
     add_executable(gtm_worker_tests Tests/WorkerTests.cpp
         Source/dsp/AnalysisEngine.cpp Source/dsp/Gdi2mDetector.cpp)

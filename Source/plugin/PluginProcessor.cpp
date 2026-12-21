@@ -6,6 +6,8 @@ GuitarToMidiProcessor::GuitarToMidiProcessor()
                                       .withOutput("Monitor",juce::AudioChannelSet::mono(),true)),
       parameters(*this,nullptr,"PARAMETERS",makeParameters()) {
     algorithm_=parameters.getRawParameterValue("algorithm");
+    highPass_=parameters.getRawParameterValue("highPass");
+    adaptive_=parameters.getRawParameterValue("adaptiveNoise");
     gate_=parameters.getRawParameterValue("gate");
     sensitivity_=parameters.getRawParameterValue("sensitivity");
     channel_=parameters.getRawParameterValue("channel");
@@ -28,6 +30,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout GuitarToMidiProcessor::makeP
         juce::NormalisableRange<float>{0.f,1.f,.01f},.5f));
     layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"channel",1},"MIDI channel",1,16,1));
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"monitor",1},"Dry monitoring",false));
+    layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"highPass",1},"High-pass (Hz, 0 off)",
+        juce::NormalisableRange<float>{0.f,60.f,1.f},0.f));
+    layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"adaptiveNoise",1},"Adaptive noise reduction",false));
     return layout;
 }
 bool GuitarToMidiProcessor::isBusesLayoutSupported(const BusesLayout& layout) const {
@@ -93,6 +98,7 @@ void GuitarToMidiProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::M
             sample/=float(std::max(1,channels));
             if(packet_.count==0) {
                 packet_.epoch=epoch_; packet_.algorithm=gtm::Algorithm(algorithm);
+                packet_.highPassHz=highPass_->load(); packet_.adaptiveNoise=adaptive_->load()>.5f;
                 packet_.gateDb=gate_->load(); packet_.sensitivity=sensitivity_->load();
             }
             packet_.samples[size_t(packet_.count++)]=std::isfinite(sample) ? sample : 0.f;

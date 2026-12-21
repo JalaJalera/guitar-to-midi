@@ -25,6 +25,7 @@ int main() {
             for(int p=0;p<packets;++p) {
                 gtm::AudioPacket packet;
                 packet.epoch=epoch; packet.count=gtm::AudioPacket::length;
+                if(epoch==2) { packet.highPassHz=35.f; packet.adaptiveNoise=true; }
                 for(int i=0;i<packet.count;++i) {
                     const int sample=p*packet.count+i;
                     if(tone) for(auto note:expected)

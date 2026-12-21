@@ -1,5 +1,6 @@
 #include "AnalysisEngine.h"
 #include <chrono>
+#include "InputConditioner.h"
 #if GTM_BUNDLED_MODEL
 #include "BundledRuntime.h"
 #endif
@@ -33,6 +34,7 @@ void AnalysisEngine::setStatus(std::string text) {
 void AnalysisEngine::run() {
     try {
         SpectralDetector spectral;
+        InputConditioner input;
         Gdi2mDetector neural;
         gdi2m::Resampler resampler;
         std::string error;
@@ -74,16 +76,18 @@ void AnalysisEngine::run() {
             }
             if(packet.epoch!=epoch) {
                 epoch=packet.epoch; discard=false;
-                resampler.reset(); spectral.reset(); neural.reset();
+                resampler.reset(); input.reset(); spectral.reset(); neural.reset();
             }
             if(discard || (packet.algorithm==Algorithm::gdi2m && !neural.ready())) continue;
+            input.configure(packet.highPassHz,packet.adaptiveNoise,packet.gateDb);
             auto size=resampler.process(packet.samples.data(),size_t(packet.count),converted.data(),converted.size());
             for(size_t i=0;i<size && !discard;++i) {
+                const float sample=input.process(converted[i]);
                 Events result;
                 try {
                     result=packet.algorithm==Algorithm::spectral
-                        ? spectral.push(converted[i],packet.gateDb,packet.sensitivity)
-                        : neural.push(converted[i],packet.gateDb);
+                        ? spectral.push(sample,packet.gateDb,packet.sensitivity)
+                        : neural.push(sample,packet.gateDb);
                 } catch(const std::exception& e) {
                     setStatus(std::string("Inference error: ")+e.what()); discard=true;
                     overflow_=epoch;

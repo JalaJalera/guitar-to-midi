@@ -16,6 +16,8 @@ struct AudioPacket {
     int count=0;
     uint64_t epoch=0;
     Algorithm algorithm=Algorithm::spectral;
+    float highPassHz=0.f;
+    bool adaptiveNoise=false;
     float gateDb=-48.f, sensitivity=.5f;
 };
 struct EventPacket {

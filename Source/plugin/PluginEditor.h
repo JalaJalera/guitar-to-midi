@@ -11,14 +11,15 @@ private:
     void timerCallback() override;
     GuitarToMidiProcessor& processor_;
     juce::ComboBox algorithm_;
-    juce::Slider gate_,sensitivity_,channel_;
+    juce::Slider highPass_,gate_,sensitivity_,channel_;
+    juce::ToggleButton adaptive_{"Adaptive noise reduction"};
     juce::ToggleButton monitor_{"Dry monitoring"};
     juce::TextButton model_{"Choose model..."};
-    juce::Label algorithmLabel_,gateLabel_,sensitivityLabel_,channelLabel_,status_,notes_;
+    juce::Label highPassLabel_,algorithmLabel_,gateLabel_,sensitivityLabel_,channelLabel_,status_,notes_;
     std::unique_ptr<juce::FileChooser> chooser_;
     using APVTS=juce::AudioProcessorValueTreeState;
     std::unique_ptr<APVTS::ComboBoxAttachment> algorithmAttachment_;
-    std::unique_ptr<APVTS::SliderAttachment> gateAttachment_,sensitivityAttachment_,channelAttachment_;
-    std::unique_ptr<APVTS::ButtonAttachment> monitorAttachment_;
+    std::unique_ptr<APVTS::SliderAttachment> highPassAttachment_,gateAttachment_,sensitivityAttachment_,channelAttachment_;
+    std::unique_ptr<APVTS::ButtonAttachment> adaptiveAttachment_,monitorAttachment_;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GuitarToMidiEditor)
 };

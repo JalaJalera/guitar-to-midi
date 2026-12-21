@@ -69,9 +69,18 @@ The VST3 bundle is under `build/GuitarToMidi_artefacts/Release/VST3/` (configura
 
 Chords are represented as independent MIDI notes on one channel (not per-string MIDI). The default NNLS range is MIDI 36–88; the neural range comes from exporter metadata. Pitch bends, string identity, MPE, and same-pitch re-plucking while an NNLS note remains above the threshold are not yet supported. Neural onset decoder can retrigger notes. Use direct input, not a distorted amp signal.
 
+### Input preprocessing
+
+Both detectors receive the same mono audio after resampling to 24 kHz. The new controls default to bypass. They do not affect dry monitoring or add a lookahead buffer.
+
+- **High-pass** sets a second-order Butterworth filter from 1 to 60 Hz. Zero bypasses it. Try 25–35 Hz for low-frequency rumble.
+- **Adaptive noise reduction** is a soft downward expander. It estimates the background from the quietest 20 ms RMS block over the last second, starting after 200 ms. Learning is limited to 6 dB above the input gate, capped at -42 dBFS. It attenuates quiet passages by up to 12 dB. Give it a second of muted strings. Disable it if quiet notes die away too quickly.
+
+At 35 Hz the filter measured -18.66 dB at 12 Hz and -0.13 dB at 82.41 Hz. The adaptive stage reduced stationary synthetic noise by about 12 dB with filtering enabled. On one synthetic clean strum, 35 Hz removed a false F-sharp but also lost E3 and retained the low-E retrigger. This is a tradeoff on a single fixture, not evidence of improved accuracy on real guitars. Leave both stages off for a baseline.
+
 ### Windows preview with a bundled model
 
-See [Windows installation and routing](docs/Windows-install.txt). The 0.2.0 Windows preview includes the trained export from [gdi2m 0.1.0](https://github.com/maximmashkov1/gdi2m/releases/tag/0.1.0) and ONNX Runtime CPU 1.20.1. It defaults to neural transcription. Use a fresh instance to avoid restoring an old preset. The preview ZIP contains its own MinGW build recipe using JUCE 7.0.12. The main project keeps JUCE 8.0.8.
+See [Windows installation and routing](docs/Windows-install.txt). The 0.3.0 Windows preview includes the trained export from [gdi2m 0.1.0](https://github.com/maximmashkov1/gdi2m/releases/tag/0.1.0) and ONNX Runtime CPU 1.20.1. It defaults to neural transcription. Use a fresh instance to avoid restoring an old preset. The preview ZIP contains its own MinGW build recipe using JUCE 7.0.12. The main project keeps JUCE 8.0.8.
 
 To package your own compatible export with MSVC, initialise JUCE and configure a fresh Windows build with `-DGTM_ENABLE_GDI2M=ON -DONNXRUNTIME_ROOT=C:/path/to/ort -DGTM_MODEL_DIR=C:/path/to/model`. Build the Release GuitarToMidi_VST3 target. This option builds VST3 only. Copy the full bundle to preserve its Resources directory. The regular builds without GTM_MODEL_DIR retain manual selection and the spectral default.
 

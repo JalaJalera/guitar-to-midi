@@ -47,6 +47,8 @@ private:
     std::atomic<int> activeCount_{0};
     std::atomic<bool> resetRequested_{true};
     std::atomic<float>* algorithm_=nullptr;
+    std::atomic<float>* highPass_=nullptr;
+    std::atomic<float>* adaptive_=nullptr;
     std::atomic<float>* gate_=nullptr;
     std::atomic<float>* sensitivity_=nullptr;
     std::atomic<float>* channel_=nullptr;

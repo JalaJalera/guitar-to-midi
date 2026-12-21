@@ -2,7 +2,7 @@
 
 GuitarToMidiEditor::GuitarToMidiEditor(GuitarToMidiProcessor& p)
     : AudioProcessorEditor(&p),processor_(p) {
-    setSize(440,365);
+    setSize(440,439);
     algorithm_.addItem("Harmonic NNLS",1);
     algorithm_.addItem("gdi2m (neural)",2);
     addAndMakeVisible(algorithm_);
@@ -12,18 +12,23 @@ GuitarToMidiEditor::GuitarToMidiEditor(GuitarToMidiProcessor& p)
         addAndMakeVisible(l);
     };
     label(algorithmLabel_,"Algorithm");
+    label(highPassLabel_,"High-pass (0 = off)");
     label(gateLabel_,"Input gate");
     label(sensitivityLabel_,"Spectral sensitivity");
     label(channelLabel_,"MIDI channel");
     label(status_,"");
     label(notes_,"");
-    for(auto* s:{&gate_,&sensitivity_,&channel_}) {
+    for(auto* s:{&highPass_,&gate_,&sensitivity_,&channel_}) {
         s->setSliderStyle(juce::Slider::LinearHorizontal);
         s->setTextBoxStyle(juce::Slider::TextBoxRight,false,65,24);
         addAndMakeVisible(*s);
     }
+    highPass_.setTextValueSuffix(" Hz");
     gate_.setTextValueSuffix(" dB");
     channel_.setNumDecimalPlacesToDisplay(0);
+    addAndMakeVisible(adaptive_);
+    highPassAttachment_=std::make_unique<APVTS::SliderAttachment>(p.parameters,"highPass",highPass_);
+    adaptiveAttachment_=std::make_unique<APVTS::ButtonAttachment>(p.parameters,"adaptiveNoise",adaptive_);
     addAndMakeVisible(monitor_);
     addAndMakeVisible(model_);
     algorithmAttachment_=std::make_unique<APVTS::ComboBoxAttachment>(p.parameters,"algorithm",algorithm_);
@@ -57,6 +62,8 @@ void GuitarToMidiEditor::resized() {
         control.setBounds(r.reduced(0,5));
     };
     row(algorithmLabel_,algorithm_);
+    row(highPassLabel_,highPass_);
+    adaptive_.setBounds(area.removeFromTop(36).withTrimmedLeft(155));
     row(gateLabel_,gate_);
     row(sensitivityLabel_,sensitivity_);
     row(channelLabel_,channel_);
