@@ -1,0 +1,89 @@
+cmake_minimum_required(VERSION 3.22)
+project(GuitarToMidi VERSION 0.1.0 LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(GTM_BUILD_PLUGIN "Build the JUCE VST3 plugin" ON)
+option(GTM_BUILD_TESTS "Build dependency-free DSP tests" ON)
+option(GTM_ENABLE_GDI2M "Enable ONNX Runtime for the gdi2m backend" ON)
+set(JUCE_SOURCE_DIR "" CACHE PATH "Optional existing JUCE checkout")
+set(ONNXRUNTIME_ROOT "" CACHE PATH "ONNX Runtime distribution or installation prefix")
+
+add_library(gtm_dsp STATIC
+    Source/dsp/HarmonicDictionary.cpp
+    Source/dsp/NoteTracker.cpp
+    Source/dsp/SpectralDetector.cpp)
+target_include_directories(gtm_dsp PUBLIC Source/dsp)
+set_target_properties(gtm_dsp PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+if(GTM_BUILD_TESTS)
+    enable_testing()
+    add_executable(gtm_core_tests Tests/CoreTests.cpp)
+    target_link_libraries(gtm_core_tests PRIVATE gtm_dsp)
+    add_test(NAME core COMMAND gtm_core_tests)
+endif()
+
+if(GTM_BUILD_PLUGIN)
+    if(JUCE_SOURCE_DIR)
+        add_subdirectory("${JUCE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/JUCE")
+    else()
+        include(FetchContent)
+        FetchContent_Declare(JUCE
+            GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+            GIT_TAG 8.0.8
+            GIT_SHALLOW TRUE)
+        FetchContent_MakeAvailable(JUCE)
+    endif()
+
+    find_package(Threads REQUIRED)
+    juce_add_plugin(GuitarToMidi
+        COMPANY_NAME "Guitar to MIDI"
+        BUNDLE_ID "io.github.jalajalera.guitartomidi"
+        PLUGIN_MANUFACTURER_CODE Jala
+        PLUGIN_CODE GtMi
+        FORMATS VST3
+        PRODUCT_NAME "Guitar to MIDI"
+        IS_SYNTH FALSE
+        NEEDS_MIDI_INPUT FALSE
+        NEEDS_MIDI_OUTPUT TRUE
+        IS_MIDI_EFFECT FALSE
+        VST3_CATEGORIES Fx Tools
+        COPY_PLUGIN_AFTER_BUILD FALSE)
+
+    target_sources(GuitarToMidi PRIVATE
+        Source/plugin/PluginProcessor.cpp
+        Source/plugin/PluginEditor.cpp
+        Source/dsp/AnalysisEngine.cpp
+        Source/dsp/Gdi2mDetector.cpp)
+    target_compile_definitions(GuitarToMidi PUBLIC
+        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0
+        GTM_ENABLE_GDI2M=$<BOOL:${GTM_ENABLE_GDI2M}>)
+    target_link_libraries(GuitarToMidi PRIVATE
+        gtm_dsp Threads::Threads juce::juce_audio_utils
+        juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
+    if(GTM_ENABLE_GDI2M)
+        find_path(ORT_INCLUDE_DIR onnxruntime_cxx_api.h
+            HINTS "${ONNXRUNTIME_ROOT}" PATH_SUFFIXES include include/onnxruntime include/onnxruntime/core/session)
+        find_library(ORT_LIBRARY NAMES onnxruntime HINTS "${ONNXRUNTIME_ROOT}" PATH_SUFFIXES lib lib64)
+        if(NOT ORT_INCLUDE_DIR OR NOT ORT_LIBRARY)
+            message(FATAL_ERROR "ONNX Runtime headers/library not found. Set ONNXRUNTIME_ROOT or use -DGTM_ENABLE_GDI2M=OFF for a spectral-only build.")
+        endif()
+        target_include_directories(GuitarToMidi PRIVATE "${ORT_INCLUDE_DIR}")
+        target_link_libraries(GuitarToMidi PRIVATE "${ORT_LIBRARY}")
+        # Local runtime distribution: Linux/macOS loader can locate the
+        # linked version using the build directory's runtime search path.
+        get_filename_component(ORT_LIB_DIR "${ORT_LIBRARY}" DIRECTORY)
+        set_property(TARGET GuitarToMidi_VST3 APPEND PROPERTY BUILD_RPATH "${ORT_LIB_DIR}")
+        if(WIN32)
+            find_file(ORT_DLL onnxruntime.dll HINTS "${ONNXRUNTIME_ROOT}" PATH_SUFFIXES lib bin)
+            if(ORT_DLL)
+                add_custom_command(TARGET GuitarToMidi_VST3 POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ORT_DLL}" "$<TARGET_FILE_DIR:GuitarToMidi_VST3>")
+            else()
+                message(WARNING "onnxruntime.dll must be discoverable by the DAW at runtime.")
+            endif()
+        endif()
+    endif()
+endif()

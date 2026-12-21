@@ -1,0 +1,12 @@
+build*/
+cmake-build*/
+*.o
+*.obj
+*.onnx
+*_front.bin
+*_torch.pt
+*_filterbank.npz
+*.vst3/
+.DS_Store
+.idea/
+.vscode/
