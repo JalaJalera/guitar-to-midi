@@ -1,0 +1,54 @@
+Guitar to MIDI | Windows x64 | Preview 0.1.0
+===========================================
+
+You need a 64-bit Windows DAW that can route MIDI from a VST3 audio effect
+to an instrument. You also need a guitar input and a virtual instrument.
+This effect turns notes and chords into MIDI. The instrument makes the sound.
+
+INSTALL
+
+1. Close your DAW. Right-click the ZIP in File Explorer and choose Extract All.
+2. Copy the entire "Guitar to MIDI.vst3" folder into
+   C:\Program Files\Common Files\VST3\
+   Create the VST3 folder if needed. Windows may ask for administrator approval.
+   Keep the Contents folder and everything inside it together. Leave SourceCode
+   and the text files outside your VST3 folder.
+3. Reopen your DAW and rescan VST3 plug-ins. Look under audio effects for
+   "Guitar to MIDI". This is an unsigned preview build.
+
+GET YOUR FIRST SOUND
+
+1. Create a mono audio track. Select your guitar interface input and turn on
+   input monitoring. Start with a clean guitar signal, before any amp effects.
+2. Insert Guitar to MIDI on that track. Keep Harmonic NNLS selected. Leave
+   Dry monitoring off unless you also want to hear the original guitar.
+3. Create an instrument track and load a piano or synth. Set its MIDI input
+   to the guitar track's plug-in MIDI output. Choose all channels or channel 1.
+   Enable monitoring or record-arm the instrument track as required by your DAW.
+4. Play a sustained note, then a chord. The Active MIDI notes counter should
+   rise and return to zero when you mute the strings.
+
+TROUBLESHOOTING
+
+- Counter stays at zero? Check the interface input and track monitoring.
+  Lower the input gate from -48 dB to -55 dB for a quieter signal.
+- Counter moves but you hear nothing? Check MIDI routing, instrument monitoring
+  and channel. Some DAWs cannot route MIDI from VST3 audio effects.
+- Using REAPER? On one monitored track, place Guitar to MIDI first and a
+  software instrument second in the FX chain. Select the mono guitar input
+  and arm the track. The instrument receives the generated MIDI directly.
+- Extra notes? Reduce Spectral sensitivity or raise the gate for background noise.
+- Expect a noticeable tracking delay. Try a 64- or 128-sample interface buffer
+  if stable. The detector also needs time to analyse each chord.
+- This build uses Harmonic NNLS only. The gdi2m model and runtime are absent.
+  If you select gdi2m, switch back to Harmonic NNLS to receive notes again.
+
+REMOVE
+
+Close your DAW, remove the Guitar to MIDI.vst3 folder you copied, then rescan.
+
+BUILD DETAILS
+
+Windows x64 cross-build using JUCE 7.0.12 and MinGW-w64. The main project
+pins JUCE 8.0.8. The Windows build has been inspected for architecture and
+VST3 exports. It has not yet been tested inside a Windows DAW.
