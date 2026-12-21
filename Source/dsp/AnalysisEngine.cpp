@@ -1,5 +1,8 @@
 #include "AnalysisEngine.h"
 #include <chrono>
+#if GTM_BUNDLED_MODEL
+#include "BundledRuntime.h"
+#endif
 
 namespace gtm {
 AnalysisEngine::~AnalysisEngine() { stop(); }
@@ -48,6 +51,10 @@ void AnalysisEngine::run() {
                     path=requestedPath_;
                     loadedRevision=revision_.load();
                 }
+#if GTM_BUNDLED_MODEL
+                // Empty preset paths always resolve relative to this installation.
+                if (path.empty()) path = bundledModel();
+#endif
                 // During a model load, audio may continue. Only the neural
                 // mode requires loading; a bounded queue and epoch resets
                 // prevent stale note events from reaching the MIDI output.

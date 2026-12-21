@@ -7,6 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(GTM_BUILD_PLUGIN "Build the JUCE VST3 and Standalone targets" ON)
 option(GTM_BUILD_TESTS "Build dependency-free DSP tests" ON)
 option(GTM_ENABLE_GDI2M "Enable ONNX Runtime for the gdi2m backend" OFF)
+set(GTM_MODEL_DIR "" CACHE PATH "Optional directory with gdi2m.onnx, gdi2m.json and gdi2m_front.bin for Windows VST3")
 set(JUCE_SOURCE_DIR "" CACHE PATH "Optional existing JUCE checkout")
 set(ONNXRUNTIME_ROOT "" CACHE PATH "ONNX Runtime distribution or installation prefix")
 
@@ -40,12 +41,19 @@ if(GTM_BUILD_PLUGIN)
     add_subdirectory("${JUCE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/JUCE")
 
     find_package(Threads REQUIRED)
+    set(gtm_formats VST3 Standalone)
+    if(GTM_MODEL_DIR)
+        if(NOT WIN32 OR NOT GTM_ENABLE_GDI2M)
+            message(FATAL_ERROR "GTM_MODEL_DIR requires Windows and GTM_ENABLE_GDI2M=ON")
+        endif()
+        set(gtm_formats VST3)
+    endif()
     juce_add_plugin(GuitarToMidi
         COMPANY_NAME "Guitar to MIDI"
         BUNDLE_ID "io.github.jalajalera.guitartomidi"
         PLUGIN_MANUFACTURER_CODE Jala
         PLUGIN_CODE GtMi
-        FORMATS VST3 Standalone
+        FORMATS ${gtm_formats}
         PRODUCT_NAME "Guitar to MIDI"
         IS_SYNTH FALSE
         NEEDS_MIDI_INPUT FALSE
@@ -82,19 +90,37 @@ if(GTM_BUILD_PLUGIN)
             message(FATAL_ERROR "ONNX Runtime headers/library not found. See README.md for the submodule build, set ONNXRUNTIME_ROOT or use -DGTM_ENABLE_GDI2M=OFF for a spectral-only build.")
         endif()
         target_include_directories(GuitarToMidi PRIVATE "${ORT_INCLUDE_DIR}")
-        target_link_libraries(GuitarToMidi PRIVATE "${ORT_LIBRARY}")
+        if(GTM_MODEL_DIR)
+            target_compile_definitions(GuitarToMidi PRIVATE GTM_BUNDLED_MODEL=1)
+            foreach(asset gdi2m.onnx gdi2m.json gdi2m_front.bin)
+                if(NOT EXISTS "${GTM_MODEL_DIR}/${asset}")
+                    message(FATAL_ERROR "Missing ${GTM_MODEL_DIR}/${asset}")
+                endif()
+                add_custom_command(TARGET GuitarToMidi_VST3 POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:GuitarToMidi_VST3>/../Resources"
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${GTM_MODEL_DIR}/${asset}"
+                        "$<TARGET_FILE_DIR:GuitarToMidi_VST3>/../Resources/${asset}" VERBATIM)
+            endforeach()
+        else()
+            target_link_libraries(GuitarToMidi PRIVATE "${ORT_LIBRARY}")
+        endif()
         # Local runtime distribution: Linux/macOS loader can locate the
         # linked version using the build directory's runtime search path.
         get_filename_component(ORT_LIB_DIR "${ORT_LIBRARY}" DIRECTORY)
-        set_property(TARGET GuitarToMidi_VST3 GuitarToMidi_Standalone APPEND PROPERTY BUILD_RPATH "${ORT_LIB_DIR}")
+        foreach(format IN LISTS gtm_formats)
+            set_property(TARGET GuitarToMidi_${format} APPEND PROPERTY BUILD_RPATH "${ORT_LIB_DIR}")
+        endforeach()
         if(WIN32)
             unset(ORT_DLL CACHE)
             find_file(ORT_DLL NAMES onnxruntime.dll ${ort_search_args} PATH_SUFFIXES lib bin)
             if(ORT_DLL)
-                foreach(wrapper IN ITEMS GuitarToMidi_VST3 GuitarToMidi_Standalone)
+                foreach(format IN LISTS gtm_formats)
+                    set(wrapper GuitarToMidi_${format})
                     add_custom_command(TARGET ${wrapper} POST_BUILD
                     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ORT_DLL}" "$<TARGET_FILE_DIR:${wrapper}>")
                 endforeach()
+            elseif(GTM_MODEL_DIR)
+                message(FATAL_ERROR "Windows bundle requires onnxruntime.dll")
             else()
                 message(WARNING "onnxruntime.dll must be discoverable by the DAW at runtime.")
             endif()

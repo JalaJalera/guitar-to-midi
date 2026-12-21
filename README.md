@@ -7,7 +7,7 @@ A JUCE 8 VST3 audio effect that transcribes **polyphonic** guitar DI to MIDI not
 | Backend | Method | Dependencies | Current status |
 |---|---|---|---|
 | Harmonic NNLS (default) | Causal STFT magnitude, sparse harmonic dictionary, L1-regularised non-negative least squares (greedy coordinate descent), independent note state machines | None beyond JUCE | Synthetic chord tests pass |
-| gdi2m | Streaming causal neural network from [Maxim Mashkov's gdi2m](https://github.com/maximmashkov1/gdi2m), with original FFT/filterbank, resampler, streaming cache contract and onset/sustain decoder | ONNX Runtime and trained model export | Integration implemented; requires trained model and end-to-end testing |
+| gdi2m | Streaming causal neural network from [Maxim Mashkov's gdi2m](https://github.com/maximmashkov1/gdi2m), with original FFT/filterbank, resampler, streaming cache contract and onset/sustain decoder | ONNX Runtime and trained model export | Tested on a synthetic strum with the upstream release model on Linux. Windows host test pending |
 
 ### Build the standalone app and VST3
 
@@ -69,6 +69,12 @@ The VST3 bundle is under `build/GuitarToMidi_artefacts/Release/VST3/` (configura
 
 Chords are represented as independent MIDI notes on one channel (not per-string MIDI). The default NNLS range is MIDI 36–88; the neural range comes from exporter metadata. Pitch bends, string identity, MPE, and same-pitch re-plucking while an NNLS note remains above the threshold are not yet supported. Neural onset decoder can retrigger notes. Use direct input, not a distorted amp signal.
 
+### Windows preview with a bundled model
+
+See [Windows installation and routing](docs/Windows-install.txt). The 0.2.0 Windows preview includes the trained export from [gdi2m 0.1.0](https://github.com/maximmashkov1/gdi2m/releases/tag/0.1.0) and ONNX Runtime CPU 1.20.1. It defaults to neural transcription. Use a fresh instance to avoid restoring an old preset. The preview ZIP contains its own MinGW build recipe using JUCE 7.0.12. The main project keeps JUCE 8.0.8.
+
+To package your own compatible export with MSVC, initialise JUCE and configure a fresh Windows build with `-DGTM_ENABLE_GDI2M=ON -DONNXRUNTIME_ROOT=C:/path/to/ort -DGTM_MODEL_DIR=C:/path/to/model`. Build the Release GuitarToMidi_VST3 target. This option builds VST3 only. Copy the full bundle to preserve its Resources directory. The regular builds without GTM_MODEL_DIR retain manual selection and the spectral default.
+
 ### Obtain a gdi2m model
 
 The upstream repository contains the training/inference code and a Windows executable release, but no separately downloadable trained ONNX graph or checkpoint was found. The plugin uses the actual upstream streaming graph contract; no random model is shipped or presented as trained.
@@ -124,8 +130,8 @@ c++ -std=c++17 -O3 -Wall -Wextra -Wpedantic Source/dsp/{HarmonicDictionary,NoteT
 /tmp/gtm-tests
 ```
 
-Tests include a 48 kHz asynchronous worker chord/release/reset integration test and cover synthetic single-note, triad and six-note signals, steady-state and transient false notes, release, silence, bounded queue order, 44.1/48 kHz resampling, and gdi2m decoder chord/flush behavior. Real DI recordings, actual trained inference, MIDI routing and VST3 host validation are still required before release. See upstream parity tests for comparison against PyTorch.
+Tests include a 48 kHz asynchronous worker chord/release/reset integration test and cover synthetic single-note, triad and six-note signals, steady-state and transient false notes, release, silence, bounded queue order, 44.1/48 kHz resampling, and gdi2m decoder chord/flush behavior. Real DI recordings, MIDI routing and VST3 host validation are still required before release. See upstream parity tests for comparison against PyTorch.
 
 ## Licensing
 
-The adapted gdi2m files retain Maxim Mashkov's MIT license. JUCE is separately licensed; consult [JUCE licensing](https://juce.com/get-juce/) before distribution. The project's own license has not yet been selected. No pretrained weights are redistributed.
+The adapted gdi2m files retain Maxim Mashkov's MIT license. JUCE is separately licensed; consult [JUCE licensing](https://juce.com/get-juce/) before distribution. The project's own license has not yet been selected. The repository contains no weights. The separate Windows preview includes upstream model resources and attribution.

@@ -1,4 +1,4 @@
-Guitar to MIDI | Windows x64 | Preview 0.1.0
+Guitar to MIDI | Windows x64 | Preview 0.2.0
 ===========================================
 
 You need a 64-bit Windows DAW that can route MIDI from a VST3 audio effect
@@ -6,6 +6,11 @@ to an instrument. You also need a guitar input and a virtual instrument.
 This effect turns notes and chords into MIDI. The instrument makes the sound.
 
 INSTALL
+
+This ZIP includes the trained gdi2m model and ONNX Runtime. No model
+download or Python installation is needed. If upgrading, move your old
+Guitar to MIDI.vst3 folder outside the plug-in scan path first, with the
+DAW closed. Do not mix files from the two versions.
 
 1. Close your DAW. Right-click the ZIP in File Explorer and choose Extract All.
 2. Copy the entire "Guitar to MIDI.vst3" folder into
@@ -20,7 +25,9 @@ GET YOUR FIRST SOUND
 
 1. Create a mono audio track. Select your guitar interface input and turn on
    input monitoring. Start with a clean guitar signal, before any amp effects.
-2. Insert Guitar to MIDI on that track. Keep Harmonic NNLS selected. Leave
+2. Insert Guitar to MIDI on that track. Select gdi2m (neural) if needed.
+   New instances default to gdi2m. Wait for "gdi2m ready". You can ignore
+   Choose model, which is only for custom exports. Leave
    Dry monitoring off unless you also want to hear the original guitar.
 3. Create an instrument track and load a piano or synth. Set its MIDI input
    to the guitar track's plug-in MIDI output. Choose all channels or channel 1.
@@ -37,11 +44,16 @@ TROUBLESHOOTING
 - Using REAPER? On one monitored track, place Guitar to MIDI first and a
   software instrument second in the FX chain. Select the mono guitar input
   and arm the track. The instrument receives the generated MIDI directly.
-- Extra notes? Reduce Spectral sensitivity or raise the gate for background noise.
+- Extra notes? Raise the gate for background noise. Spectral sensitivity
+  applies only to Harmonic NNLS.
 - Expect a noticeable tracking delay. Try a 64- or 128-sample interface buffer
   if stable. The detector also needs time to analyse each chord.
-- This build uses Harmonic NNLS only. The gdi2m model and runtime are absent.
-  If you select gdi2m, switch back to Harmonic NNLS to receive notes again.
+- If gdi2m is unavailable, check that Contents\Resources holds the ONNX,
+  JSON and BIN files, and Contents\x86_64-win contains onnxruntime.dll.
+  You may need the Microsoft Visual C++ x64 Redistributable from Microsoft:
+  https://aka.ms/vc14/vc_redist.x64.exe
+  Restart the DAW after installation. Harmonic NNLS works without the model.
+- If an old project remembers a custom model, try a fresh plugin instance.
 
 REMOVE
 

@@ -3,12 +3,37 @@
 #include "../../ThirdParty/gdi2m/FrontEnd.h"
 #include "../../ThirdParty/gdi2m/Decoder.h"
 #include <juce_core/juce_core.h>
+#if GTM_BUNDLED_MODEL
+#define ORT_API_MANUAL_INIT
+#include "BundledRuntime.h"
+#endif
 #include <onnxruntime_cxx_api.h>
 #include <stdexcept>
 #include <vector>
 
 namespace gtm {
 namespace {
+#if GTM_BUNDLED_MODEL
+// Initialise once on the worker. Keep the CPU runtime loaded for the life
+// of the process so graph sessions in other instances remain valid.
+void initialiseRuntime() {
+    static const auto runtime = [] {
+        const auto dll = binaryDirectory() / "onnxruntime.dll";
+        auto handle = LoadLibraryExW(dll.c_str(), nullptr,
+                        LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!handle) throw std::runtime_error("Check bundled ONNX DLL and Visual C++ x64 runtime");
+        auto getBase = reinterpret_cast<decltype(&OrtGetApiBase)>(GetProcAddress(handle, "OrtGetApiBase"));
+        const auto* api = getBase ? getBase()->GetApi(ORT_API_VERSION) : nullptr;
+        if (!api) {
+            FreeLibrary(handle);
+            throw std::runtime_error("Incompatible ONNX Runtime");
+        }
+        Ort::InitApi(api);
+        return handle;
+    }();
+    (void) runtime;
+}
+#endif
 using Shape = std::vector<int64_t>;
 size_t elements(const Shape& shape) {
     size_t size=1;
@@ -167,7 +192,15 @@ bool Gdi2mDetector::ready() const noexcept { return bool(impl_); }
 bool Gdi2mDetector::load(const std::filesystem::path& path,std::string& error) {
     impl_.reset();
     if(path.empty()) { error="No gdi2m model selected"; return false; }
-    try { auto candidate=std::make_unique<Impl>(); candidate->load(path); impl_=std::move(candidate); return true; }
+    try {
+#if GTM_BUNDLED_MODEL
+        initialiseRuntime();
+#endif
+        auto candidate=std::make_unique<Impl>();
+        candidate->load(path);
+        impl_=std::move(candidate);
+        return true;
+    }
     catch(const std::exception& e) { error=e.what(); return false; }
 }
 void Gdi2mDetector::reset() { if(impl_) impl_->reset(); }

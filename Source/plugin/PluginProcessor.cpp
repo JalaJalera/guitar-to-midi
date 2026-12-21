@@ -16,7 +16,12 @@ GuitarToMidiProcessor::~GuitarToMidiProcessor() { engine_.stop(); }
 juce::AudioProcessorValueTreeState::ParameterLayout GuitarToMidiProcessor::makeParameters() {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"algorithm",1},"Algorithm",
-        juce::StringArray{"Harmonic NNLS","gdi2m (neural)"},0));
+        juce::StringArray{"Harmonic NNLS","gdi2m (neural)"},
+#if GTM_BUNDLED_MODEL
+        1));
+#else
+        0));
+#endif
     layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"gate",1},"Gate (dBFS)",
         juce::NormalisableRange<float>{-75.f,-15.f,.5f},-48.f));
     layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"sensitivity",1},"Spectral sensitivity",
