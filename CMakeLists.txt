@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(GuitarToMidi VERSION 0.1.0 LANGUAGES CXX)
+project(GuitarToMidi VERSION 0.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -48,7 +48,7 @@ if(GTM_BUILD_PLUGIN)
         BUNDLE_ID "io.github.jalajalera.guitartomidi"
         PLUGIN_MANUFACTURER_CODE Jala
         PLUGIN_CODE GtMi
-        FORMATS VST3
+        FORMATS VST3 Standalone
         PRODUCT_NAME "Guitar to MIDI"
         IS_SYNTH FALSE
         NEEDS_MIDI_INPUT FALSE
@@ -81,12 +81,14 @@ if(GTM_BUILD_PLUGIN)
         # Local runtime distribution: Linux/macOS loader can locate the
         # linked version using the build directory's runtime search path.
         get_filename_component(ORT_LIB_DIR "${ORT_LIBRARY}" DIRECTORY)
-        set_property(TARGET GuitarToMidi_VST3 APPEND PROPERTY BUILD_RPATH "${ORT_LIB_DIR}")
+        set_property(TARGET GuitarToMidi_VST3 GuitarToMidi_Standalone APPEND PROPERTY BUILD_RPATH "${ORT_LIB_DIR}")
         if(WIN32)
             find_file(ORT_DLL onnxruntime.dll HINTS "${ONNXRUNTIME_ROOT}" PATH_SUFFIXES lib bin)
             if(ORT_DLL)
-                add_custom_command(TARGET GuitarToMidi_VST3 POST_BUILD
-                    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ORT_DLL}" "$<TARGET_FILE_DIR:GuitarToMidi_VST3>")
+                foreach(wrapper IN ITEMS GuitarToMidi_VST3 GuitarToMidi_Standalone)
+                    add_custom_command(TARGET ${wrapper} POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ORT_DLL}" "$<TARGET_FILE_DIR:${wrapper}>")
+                endforeach()
             else()
                 message(WARNING "onnxruntime.dll must be discoverable by the DAW at runtime.")
             endif()
