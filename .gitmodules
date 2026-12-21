@@ -1,0 +1,8 @@
+[submodule "ThirdParty/JUCE"]
+    path = ThirdParty/JUCE
+    url = https://github.com/juce-framework/JUCE.git
+    shallow = true
+[submodule "ThirdParty/onnxruntime"]
+    path = ThirdParty/onnxruntime
+    url = https://github.com/microsoft/onnxruntime.git
+    shallow = true

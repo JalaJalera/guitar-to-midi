@@ -9,17 +9,54 @@ A JUCE 8 VST3 audio effect that transcribes **polyphonic** guitar DI to MIDI not
 | Harmonic NNLS (default) | Causal STFT magnitude, sparse harmonic dictionary, L1-regularised non-negative least squares (greedy coordinate descent), independent note state machines | None beyond JUCE | Synthetic chord tests pass |
 | gdi2m | Streaming causal neural network from [Maxim Mashkov's gdi2m](https://github.com/maximmashkov1/gdi2m), with original FFT/filterbank, resampler, streaming cache contract and onset/sustain decoder | ONNX Runtime and trained model export | Integration implemented; requires trained model and end-to-end testing |
 
-### Build the VST3
+### Build the standalone app and VST3
 
-Requires C++17, CMake 3.22+, Git and the JUCE platform dependencies. JUCE is fetched at tag 8.0.8; alternatively set `-DJUCE_SOURCE_DIR=/path/to/JUCE` for a local checkout. ONNX Runtime's C/C++ SDK must match the machine/architecture (use a recent CPU build). Download it from [ONNX Runtime releases](https://github.com/microsoft/onnxruntime/releases) or use your system's development package.
+Use Git, CMake 3.22+, a C++17 compiler and the [JUCE Linux dependencies](https://github.com/juce-framework/JUCE/blob/8.0.8/docs/Linux%20Dependencies.md). On Arch Linux you can install the build tools and libraries with
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DONNXRUNTIME_ROOT=/path/to/onnxruntime
-cmake --build build --config Release --parallel
-ctest --test-dir build -C Release --output-on-failure
+sudo pacman -S --needed base-devel git cmake ninja pkgconf alsa-lib freetype2 fontconfig libx11 libxext libxinerama libxrandr libxcursor libxrender libxi libxcomposite mesa libglvnd
 ```
 
-On Linux (including Arch), install the appropriate JUCE development dependencies (ALSA, X11/Xrandr/Xinerama/Xcursor/Xext, FreeType, fontconfig, OpenGL and pkg-config); see [JUCE Linux dependencies](https://github.com/juce-framework/JUCE/blob/8.0.8/docs/Linux%20Dependencies.md). ONNX Runtime headers and the shared runtime library must be discoverable at configure time. For a build without ONNX Runtime, use `-DGTM_ENABLE_GDI2M=OFF`; the neural selector is present but explicitly unavailable.
+For a new checkout, fetch only the JUCE 8.0.8 submodule for the default Harmonic NNLS build.
+
+```sh
+git clone --recurse-submodules=ThirdParty/JUCE https://github.com/JalaJalera/guitar-to-midi.git
+cd guitar-to-midi
+```
+
+For an existing checkout, run `git pull --ff-only` and `git submodule update --init ThirdParty/JUCE` from the repository root. You can also pass `-DJUCE_SOURCE_DIR=/path/to/JUCE` to CMake for an existing JUCE tree. A source ZIP omits submodule contents.
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGTM_ENABLE_GDI2M=OFF
+cmake --build build --parallel 4
+ctest --test-dir build --output-on-failure
+"./build/GuitarToMidi_artefacts/Release/Standalone/Guitar to MIDI"
+```
+
+For the app alone, use `cmake --build build --target GuitarToMidi_Standalone --parallel 4`. For the plugin alone, use target `GuitarToMidi_VST3`. The DSP tests can still run without either submodule (see below).
+
+### Optional neural backend
+
+New build directories default to gdi2m **off**. CMake keeps the setting in existing build directories. Enabling gdi2m requires a compiled ONNX Runtime SDK. Choose one of the following options.
+
+**System package (Arch Linux)**
+
+```sh
+sudo pacman -S --needed onnxruntime-cpu
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGTM_ENABLE_GDI2M=ON -DONNXRUNTIME_ROOT=/usr
+```
+
+**Pinned ONNX Runtime v1.20.1 submodule (Linux)**
+
+This longer build requires Python 3, CMake 3.26+ and network access for upstream dependencies. The helper initializes the runtime checkout if missing, builds the shared CPU library and installs it under `build-ort/sdk` in the project. After updating the project, repeat the submodule update to follow the pinned revision.
+
+```sh
+git submodule update --init ThirdParty/onnxruntime
+bash scripts/build-onnxruntime.sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGTM_ENABLE_GDI2M=ON -DONNXRUNTIME_ROOT="$PWD/build-ort/sdk"
+```
+
+With either option, run `cmake --build build --parallel 4` again. The trained gdi2m export is separate from the runtime (see below). Keep the SDK accessible when running the app or plugin.
 
 The VST3 bundle is under `build/GuitarToMidi_artefacts/Release/VST3/` (configuration may differ). Copy it to the DAW's VST3 search path, e.g. `~/.vst3/` on Linux. Ensure the ONNX Runtime shared library remains accessible to the DAW (Windows DLL alongside plugin binary or on PATH; Linux/macOS runtime on library search path). The build's RPATH points to the selected local SDK; this is not yet a portable installer.
 
