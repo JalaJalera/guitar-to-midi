@@ -1,6 +1,7 @@
 #pragma once
 #include "HarmonicDictionary.h"
 #include "NoteTracker.h"
+#include "HarmonicGuard.h"
 #include "../../ThirdParty/gdi2m/FrontEnd.h"
 
 namespace gtm {
@@ -15,6 +16,7 @@ private:
     Events analyse(float gateDb, float sensitivity) noexcept;
     HarmonicDictionary dictionary_;
     NoteTracker tracker_;
+    HarmonicGuard guard_;
     gdi2m::Fft fft_;
     std::array<float, HarmonicDictionary::windowSize> history_{}, window_{};
     std::array<float, HarmonicDictionary::fftSize> fftInput_{};

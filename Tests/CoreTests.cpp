@@ -38,10 +38,59 @@ void chord(const std::initializer_list<int> notes, bool harmonics) {
     require(active.empty(),"stuck note");
     require(heard==std::set<int>(notes),"transient false note");
 }
+// Feed silence before each pick so the attack crosses partial FFT windows.
+void brightString(int root, float second, float third, float fourth = 0.f, float fifth = 0.f) {
+    gtm::SpectralDetector detector;
+    std::vector<int> attacks;
+    for (int i = -3000; i < 15000; ++i) {
+        const float p = 2 * gtm::pi * gtm::frequency(root) * i / gtm::modelRate;
+        const float x = i < 0 || i >= 12000 ? 0.f : .12f * (std::sin(p)
+            + second * std::sin(2*p) + third * std::sin(3*p)
+            + fourth * std::sin(4*p) + fifth * std::sin(5*p));
+        const auto events = detector.push(x, -48, .5f);
+        for (int j = 0; j < events.size; ++j)
+            if (events.data[j].on) attacks.push_back(events.data[j].note);
+    }
+    require(attacks == std::vector<int>{root}, "bright single string misdetected");
+}
+
+void delayedPick(int interval) {
+    gtm::SpectralDetector detector;
+    constexpr int root = 45;
+    std::set<int> active;
+    for (int i = 0; i < gtm::modelRate; ++i) {
+        const float p = 2 * gtm::pi * i / gtm::modelRate;
+        float x = .12f * std::sin(p * gtm::frequency(root));
+        if (i >= gtm::modelRate / 2)
+            x += .075f * std::sin(p * gtm::frequency(root + interval));
+        const auto events = detector.push(x, -48, .5f);
+        for (int j = 0; j < events.size; ++j) {
+            const auto& event = events.data[j];
+            if (event.on) active.insert(event.note);
+            else active.erase(event.note);
+        }
+        if (i < gtm::modelRate / 2)
+            require(!active.count(root + interval), "upper note triggered before pick");
+        if (i > 3 * gtm::modelRate / 4)
+            require(active.size() == 2 && active.count(root) && active.count(root + interval),
+                    "independently picked upper note lost");
+    }
+}
+
 int main() {
     try {
         chord({40},false); chord({40,47,52},false); chord({48,52,55},true);
         chord({40,47,52,56,59,64},true);
+        for (int root : {40, 45, 50, 55, 59, 64}) {
+            brightString(root, .80f, .65f);
+            brightString(root, .85f, .10f);
+            brightString(root, .10f, .80f);
+            brightString(root, .70f, .50f, .25f, .14f);
+        }
+        chord({45, 57}, false);
+        chord({45, 64}, false);
+        delayedPick(12);
+        delayedPick(19);
         gtm::SpectralDetector silent;
         for(int i=0;i<gtm::modelRate/4;++i)
             require(silent.push(0.f,-48,.5f).size==0,"silence emitted a note");

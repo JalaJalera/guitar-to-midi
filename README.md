@@ -108,6 +108,7 @@ Source/
   dsp/
     Types.h                 shared events and pitch range
     HarmonicDictionary.*    sparse spectral NNLS estimation
+    HarmonicGuard.h         NNLS overtone rejection before note attacks
     NoteTracker.*           independent per-pitch hysteresis
     SpectralDetector.*      causal analysis frames
     Gdi2mDetector.*         ONNX streaming session, cached tensors, decoder
@@ -121,6 +122,8 @@ Tests/                     standalone DSP regression tests
 ```
 
 Audio and MIDI events are exchanged via bounded SPSC queues. All inference, FFT, NNLS, file IO and model loading happen outside the audio callback. The callback downmixes, enqueues bounded packets and emits generated events using JUCE's MIDI buffer (which may allocate depending on host capacity). Epoch tags prevent old events from crossing an algorithm/channel/model change or queue overflow. On a reset or bypass transition, outstanding notes are turned off. There is no blocking wait or neural inference in processBlock.
+
+NNLS checks new note candidates at +12 and +19 semitones against the lower string. A weaker peak can pass if it has strong harmonics of its own or rises independently over the previous eight hops (~85 ms). The check uses past frames only and leaves active notes alone. A quieter octave or twelfth picked simultaneously with the root can still be suppressed, and very strong overtones can still trigger.
 
 The NNLS backend uses a trailing 2048-sample Hann window at 24 kHz (85.3 ms of observed audio, 8192-point zero-padded FFT), 256-sample hop (10.7 ms), three harmonic-envelope templates per pitch, a sparse residual fit and four-frame attack/four-frame release hysteresis. This is a statistical least-squares estimator with non-negativity and sparsity constraints, not a trained model. It has a longer startup/attack response than gdi2m and may confuse close low notes, overlapping harmonics, heavy distortion or unusual tunings. Notes are not timestamped retroactively: the next audio callback emits worker results at block start. Real latency depends on host block size, scheduling and sustained CPU load. Dry audio is not delayed; no fixed audio latency is reported to the host. Offline faster-than-real-time bounce is not supported by this asynchronous implementation.
 
